@@ -56,7 +56,7 @@ function renderCaseList() {
   const shelf = document.getElementById('caseShelf');
   shelf.innerHTML = '';
 
-  // 按 category 分组，保持原始顺序
+  // 按 category 分组
   const groups = [];
   const seen = new Map();
   cases.forEach(c => {
@@ -67,6 +67,22 @@ function renderCaseList() {
     }
     seen.get(cat).push(c);
   });
+
+  // 显式分组顺序：核心场景 → 路由控制 → Agent Loop → 其他（未列出的按原始顺序排在后面）
+  const CATEGORY_ORDER = ['核心场景', '路由控制', 'Agent Loop'];
+  const rank = (cat) => {
+    const i = CATEGORY_ORDER.indexOf(cat);
+    return i === -1 ? CATEGORY_ORDER.length : i;
+  };
+  groups.sort((a, b) => rank(a.category) - rank(b.category));
+
+  // 组内显式顺序：核心场景以"错误码+异常栈定位"打头（生产验证过的主场景），其余按原始顺序。
+  const CASE_ORDER = ['trace_500_npe', 'timeout_504_mysql', 'latency_span_localization'];
+  const caseRank = (id) => {
+    const i = CASE_ORDER.indexOf(id);
+    return i === -1 ? CASE_ORDER.length : i;
+  };
+  groups.forEach(g => g.cases.sort((a, b) => caseRank(a.id) - caseRank(b.id)));
 
   groups.forEach(group => {
     // 分组标题
@@ -450,6 +466,16 @@ const archDetails = {
       { heading: 'allowedTools', code: `['resolve_app', 'query_logs_by_condition',\n 'query_mysql_slow_log', 'restart_service']` },
     ]
   },
+  'latency': {
+    title: 'latency workflow',
+    sections: [
+      { heading: '触发条件', body: '接口耗时 / 延迟 / P99 增加（请求成功但变慢），区别于 504/timeout 的硬失败。' },
+      { heading: '无 APM，纯日志驱动', body: '系统无 APM，按"接口 + 高耗时"捞日志拿到最慢请求的 trace_id，再查该 trace 各 span（服务）日志——日志带显式 duration_ms 字段。' },
+      { heading: 'span 耗时归因', code: `// 聚合各服务耗时、算占比、定位瓶颈\ngateway          32ms  (2%)\norder-service   218ms  (10%)\ninventory-service 1856ms (88%)  ← 瓶颈\n// 结论由 duration 数据确定，可对照日志验证` },
+      { heading: '诚实边界', body: '归因到"服务级"（哪个服务慢），非 APM 的完整 span 瀑布；服务内部为何慢需进一步排查，confidence 给 medium。' },
+      { heading: 'allowedTools', code: `['resolve_app', 'query_logs_by_condition',\n 'query_logs_by_trace_id']` },
+    ]
+  },
   'condition-log': {
     title: 'condition-log workflow',
     sections: [
@@ -506,6 +532,15 @@ const archDetails = {
       { heading: 'risk level', body: 'medium — 只读，自动审批并记录。' },
     ]
   },
+  'query_table_schema': {
+    title: 'query_table_schema',
+    sections: [
+      { heading: '作用', body: '查 MySQL 表结构（SHOW CREATE TABLE），解析现有索引。慢 SQL 命中后触发，把"缺索引"从推断升级为有 DDL 证据支撑的判断。' },
+      { heading: '索引覆盖判断', body: '提取慢 SQL 的过滤列（WHERE col=?）和排序列（ORDER BY），比对表的现有索引首列。若过滤列未被任何索引覆盖，确认全表扫描根因并给出复合索引建议。' },
+      { heading: '输出', code: `output: {\n  indexes: [\n    { name: "PRIMARY", columns: ["id"] },\n    { name: "idx_order_id", columns: ["order_id"] }\n  ]\n}\n// 结论：现有索引不覆盖 user_id，\n// 确认缺索引，建议 (user_id, created_at)` },
+      { heading: 'risk level', body: 'low — 只读 DDL 查询，自动审批。原型来自公司 RDS 平台工具，此处为 mock 后端。' },
+    ]
+  },
   'ask_codebase': {
     title: 'ask_codebase',
     sections: [
@@ -546,7 +581,7 @@ const archDetails = {
   'mock-mode': {
     title: 'Mock Mode',
     sections: [
-      { heading: '设计意图', body: '默认 mock 保证离线回归稳定、可重复。不依赖外部 API，12/12 表示 Harness 固定行为通过，不代表真实模型准确率 100%。' },
+      { heading: '设计意图', body: '默认 mock 保证离线回归稳定、可重复。不依赖外部 API，13/13 表示 Harness 固定行为通过，不代表真实模型准确率 100%。' },
       { heading: '切换方式', code: `# .env\nLLM_MODE=openai\nOPENAI_BASE_URL=https://api.openai.com/v1\nOPENAI_API_KEY=sk-...\nLLM_MODEL=gpt-4.1-mini\n\n# 离线确定性回归\nnpm run eval\n\n# 在线真实模型评测\nnpm run eval:online` },
     ]
   },
@@ -567,7 +602,7 @@ const archDetails = {
   'eval-runner': {
     title: 'Eval Runner',
     sections: [
-      { heading: '覆盖范围', body: '12 个离线 case：\n① 500 + trace_id\n② 500 无 trace_id\n③ 504 + MySQL 慢查询\n④ 信息不足 clarification\n⑤ 模糊慢请求 LLM router\n⑥ 日志平台超时\n⑦ 慢查询平台失败\n⑧ 敏感日志脱敏\n⑨ prompt injection 防护\n⑩ 高风险工具审批控制\n⑪ Agent Loop max_iterations 退出\n⑫ Agent Loop tool_error 退出\n\n在线模式单独运行真实 router、report 和 judge，结果按模型与运行批次统计。' },
+      { heading: '覆盖范围', body: '13 个离线 case：\n① 500 + trace_id\n② 500 无 trace_id\n③ 504 + MySQL 慢查询 + 表结构缺索引确认\n④ 调用链耗时定位（span 耗时归因）\n⑤ 信息不足 clarification\n⑥ 模糊慢请求 LLM router\n⑦ 日志平台超时\n⑧ 慢查询平台失败\n⑨ 敏感日志脱敏\n⑩ prompt injection 防护\n⑪ 高风险工具审批控制\n⑫ Agent Loop max_iterations 退出\n⑬ Agent Loop tool_error 退出\n\n在线模式单独运行真实 router、report 和 judge，结果按模型与运行批次统计。' },
       { heading: '检查维度', code: `metrics.check(run, {\n  route: 'performance',\n  toolOrder: ['resolve_app', 'query_logs_by_condition', ...],\n  evidenceKeywords: ['HikariPool', 'P99'],\n  confidence: c => c === 'high',\n  routerUsedLlm: false,\n  tokenBudget: { router: 1000 },\n})` },
     ]
   },
@@ -673,8 +708,8 @@ const evalGroups = [
         input: 'order-service 下单接口大量 504。',
         route: 'performance',
         llm: '不调用 LLM',
-        tools: ['resolve_app', 'query_logs_by_condition', 'query_logs_by_condition', 'query_mysql_slow_log'],
-        assertions: ['too_many_results 后自动收窄', '二次日志查询成功', '关联慢 SQL 证据', 'confidence=medium']
+        tools: ['resolve_app', 'query_logs_by_condition', 'query_logs_by_condition', 'query_mysql_slow_log', 'query_table_schema'],
+        assertions: ['too_many_results 后自动收窄', '关联慢 SQL 证据', '查表结构确认缺索引', '建议复合索引 (user_id, created_at)']
       }
     ]
   },

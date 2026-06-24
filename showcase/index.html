@@ -40,7 +40,7 @@
     <p class="hero-sub">
       从用户描述故障，到根因分析报告，全程可观测、可评测、可复盘。<br>
       不是聊天机器人，而是工程化的 Agent 系统。<br>
-      从 Router、Workflow、ToolRegistry，到 Evidence、Trace、Eval，每个环节都有设计。
+      从 Router、Workflow、ToolRegistry，到 Working Memory、Trace、Eval，每个环节都有设计。
     </p>
     <div class="hero-actions">
       <button class="btn btn-primary" data-goto="demo">▶  立即体验 Demo</button>
@@ -48,15 +48,15 @@
     </div>
     <div class="hero-stats">
       <a class="stat-item stat-link" href="#arch" data-goto="arch">
-        <div class="stat-num">4</div>
-        <div class="stat-label">Workflow Routes</div>
+        <div class="stat-num">5</div>
+        <div class="stat-label">Workflows</div>
       </a>
       <a class="stat-item stat-link" href="#arch" data-goto="arch">
-        <div class="stat-num">6</div>
+        <div class="stat-num">7</div>
         <div class="stat-label">Tools</div>
       </a>
       <a class="stat-item stat-link" href="#eval" data-goto="eval">
-        <div class="stat-num">12/12</div>
+        <div class="stat-num">13/13</div>
         <div class="stat-label">Offline Regression</div>
       </a>
       <a class="stat-item stat-link" href="#evo" data-goto="evo">
@@ -82,7 +82,7 @@
       <div class="feature-card">
         <div class="feature-icon">🧰</div>
         <h3>Tool Registry</h3>
-        <p>统一注册 resolve_app、日志查询、慢 SQL、代码问答、restart_service 等工具，并绑定 schema、allowedTools 和 risk level，避免 Agent 乱调用。</p>
+        <p>统一注册 resolve_app、日志查询、慢 SQL、表结构、代码问答、restart_service 等工具，并绑定 schema、allowedTools 和 risk level，避免 Agent 乱调用。</p>
       </div>
       <div class="feature-card">
         <div class="feature-icon">🔁</div>
@@ -91,8 +91,8 @@
       </div>
       <div class="feature-card">
         <div class="feature-icon">🧾</div>
-        <h3>Evidence Store</h3>
-        <p>所有工具结果转为结构化 Evidence，含 source / kind / confidence / safetyFlags。报告只基于 Evidence，不直接把原始输出塞给 LLM。</p>
+        <h3>Working Memory</h3>
+        <p>Agent 的结构化工作记忆。工具调用后先由 evidence_summarizer（小模型）语义压缩，再以带 source / kind / confidence 标注的 EvidenceItem 写入。报告 LLM 只消费高质量摘要，而非原始输出——这是 Context Engineering 的核心实践。</p>
       </div>
       <div class="feature-card">
         <div class="feature-icon">🛡</div>
@@ -112,7 +112,7 @@
       <div class="feature-card">
         <div class="feature-icon">✅</div>
         <h3>Eval Runner</h3>
-        <p>12 个回归 case 覆盖核心路径、失败降级、脱敏、注入防护和高风险工具审批。eval 检查 route / tool order / evidence keywords / token budget / approval status。</p>
+        <p>13 个回归 case 覆盖核心路径、调用链耗时定位、失败降级、脱敏、注入防护和高风险工具审批。eval 检查 route / tool order / evidence keywords / token budget / approval status。</p>
       </div>
     </div>
   </div>
@@ -159,11 +159,12 @@
         <div class="arch-label">工作流</div>
         <div class="arch-box">
           <strong>Workflow Engine</strong>
-          <p>四条 workflow，每条显式声明 steps[] 和 allowedTools 白名单。ToolRegistry 拒绝白名单外的调用。</p>
+          <p>五条 workflow，每条显式声明 steps[] 和 allowedTools 白名单。ToolRegistry 拒绝白名单外的调用。</p>
           <div class="tags">
             <span class="arch-tag green clickable" data-key="trace-diagnosis">trace-diagnosis</span>
             <span class="arch-tag green clickable" data-key="performance">performance</span>
             <span class="arch-tag green clickable" data-key="condition-log">condition-log</span>
+            <span class="arch-tag green clickable" data-key="latency">latency</span>
             <span class="arch-tag clickable" data-key="clarification">clarification</span>
           </div>
         </div>
@@ -179,16 +180,17 @@
             <span class="arch-tag clickable" data-key="query_logs_by_trace_id">query_logs_by_trace_id</span>
             <span class="arch-tag clickable" data-key="query_logs_by_condition">query_logs_by_condition</span>
             <span class="arch-tag clickable" data-key="query_mysql_slow_log">query_mysql_slow_log</span>
+            <span class="arch-tag clickable" data-key="query_table_schema">query_table_schema</span>
             <span class="arch-tag clickable" data-key="ask_codebase">ask_codebase</span>
             <span class="arch-tag red clickable" data-key="restart_service">restart_service</span>
           </div>
         </div>
       </div>
       <div class="arch-row">
-        <div class="arch-label">证据 / 安全</div>
+        <div class="arch-label">Working Memory / 安全</div>
         <div class="arch-box">
-          <strong>EvidenceStore + Redaction + Prompt Injection Guard</strong>
-          <p>工具结果转为结构化 Evidence。手机号、邮箱、Secret 进 LLM 前脱敏；日志中的 prompt injection 文本作为数据处理。</p>
+          <strong>Working Memory + Redaction + Prompt Injection Guard</strong>
+          <p>Agent 的结构化工作记忆。工具结果经 evidence_summarizer 语义压缩后以结构化 EvidenceItem 写入，控制送入 LLM 的 context 质量。手机号、邮箱、Secret 进 LLM 前脱敏；日志中的 prompt injection 文本作为数据处理。</p>
           <div class="tags">
             <span class="arch-tag purple clickable" data-key="redaction">redaction</span>
             <span class="arch-tag purple clickable" data-key="injection-guard">injection guard</span>
@@ -200,7 +202,7 @@
         <div class="arch-label">报告</div>
         <div class="arch-box">
           <strong>Report Generator</strong>
-          <p>基于 Evidence 生成结构化报告。默认 mock，配置 LLM_MODE=openai 后走 OpenAI-compatible API。</p>
+          <p>基于 Working Memory 生成结构化报告。默认 mock，配置 LLM_MODE=openai 后走 OpenAI-compatible API。</p>
           <div class="tags">
             <span class="arch-tag clickable" data-key="mock-mode">mock mode</span>
             <span class="arch-tag blue clickable" data-key="openai-compatible">openai-compatible</span>
@@ -341,11 +343,11 @@
 
     <div class="panel">
       <div class="panel-header">
-        Evidence
+        Working Memory
         <span class="panel-badge" id="evidenceCount">0</span>
       </div>
       <ul class="evidence-list" id="evidenceList">
-        <li class="muted">暂无证据</li>
+        <li class="muted">暂无记录</li>
       </ul>
     </div>
 
@@ -362,7 +364,7 @@
 <div class="eval-page">
 
   <p class="section-title">Eval Coverage</p>
-  <h2>12 个回归 Case 覆盖什么</h2>
+  <h2>13 个回归 Case 覆盖什么</h2>
   <p class="sub">
     这组离线回归使用 mock adapter，将 Agent 的关键风险拆成可复现检查：
     <strong>诊断路径、路由成本、Agent Loop、失败降级、安全边界、高风险控制</strong>。
@@ -371,7 +373,7 @@
 
   <div class="eval-summary">
     <div class="eval-summary-card">
-      <div class="eval-summary-num">12/12</div>
+      <div class="eval-summary-num">13/13</div>
       <div class="eval-summary-label">Offline Regression</div>
     </div>
     <div class="eval-summary-card">
@@ -379,11 +381,11 @@
       <div class="eval-summary-label">Coverage Groups</div>
     </div>
     <div class="eval-summary-card">
-      <div class="eval-summary-num">4</div>
+      <div class="eval-summary-num">5</div>
       <div class="eval-summary-label">Route Checks</div>
     </div>
     <div class="eval-summary-card">
-      <div class="eval-summary-num">6</div>
+      <div class="eval-summary-num">7</div>
       <div class="eval-summary-label">Tool Checks</div>
     </div>
   </div>
@@ -391,9 +393,9 @@
   <div class="eval-principle">
     <div>
       <h3>Eval 检查维度</h3>
-      <p>每个 case 都从 trace 中抽取 route、tool order、evidence keywords、confidence、LLM token budget、tool status、approval status 做断言。</p>
+      <p>每个 case 都从 trace 中抽取 route、tool order、working memory keywords、confidence、LLM token budget、tool status、approval status 做断言。</p>
     </div>
-    <code>route · tool order · evidence · confidence · token budget · approval</code>
+    <code>route · tool order · working memory · confidence · token budget · approval</code>
   </div>
 
   <div class="eval-groups" id="evalGroups"></div>
@@ -461,7 +463,7 @@
         <li>Self-Correction Policy：工具返回 too_many_results 时在 loop 内收窄重试，可复现可 eval</li>
         <li>HITL Pending-Resume：高风险工具进入 waiting_approval，approve/reject 写入 trace</li>
         <li>Redaction + Prompt Injection Guard：安全边界由代码保证</li>
-        <li>Eval Runner：12 个离线回归 case，覆盖核心路径 + 失败路径 + Agent Loop + 安全边界 + 高风险工具控制</li>
+        <li>Eval Runner：13 个离线回归 case，覆盖核心路径 + 调用链耗时定位 + 失败路径 + Agent Loop + 安全边界 + 高风险工具控制</li>
       </ul>
       <div class="evo-why">核心认知：Agent 的价值不在于"调了 LLM"，而在于把不确定的排障流程变成可控、可观测、可评测的工程系统。</div>
     </div>
